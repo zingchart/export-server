@@ -263,7 +263,7 @@ app.post('/json', async (req, res) => {
         clearTimeout(serverTimeout);
 
         // wait 0 or user defined amount of time
-        await page.waitForTimeout(waitTime);
+        await new Promise(resolve => setTimeout(resolve, waitTime));
 
         // different actions for different types
         if (imgType === 'pdf') {
