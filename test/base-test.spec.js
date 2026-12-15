@@ -86,7 +86,7 @@ describe(`Server Route Test's`, function() {
         `${__dirname}/dist/diff/test1.png`, // output image path
       );
       // verify pass's threshold and the the differences are zero (COULD Loosen this restriction)
-      expect(diffResults.pass).to.equal(true);
+      expect(diffResults.pass, `image comparison failed: ${JSON.stringify(diffResults)}`).to.equal(true);
       expect(diffResults.differences).to.equal(0);
     });
   });
