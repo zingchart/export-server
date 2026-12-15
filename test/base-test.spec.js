@@ -79,10 +79,17 @@ describe(`Server Route Test's`, function() {
         response.data.on('error', reject);
       });
 
+      // text renders differently per OS (fonts, anti-aliasing), so allow a per-platform reference,
+      // e.g. test1-500x500.linux.png, and fall back to the default one
+      const platformReference = `${__dirname}/references/test1-500x500.${process.platform}.png`;
+      const referenceImage = fs.existsSync(platformReference)
+        ? platformReference
+        : `${__dirname}/references/test1-500x500.png`;
+
       // check results against reference image and write diff to dist/diff
       let diffResults = await utils.compareScreenshots(
         `${__dirname}/dist/test1.png`, // file 1
-        `${__dirname}/references/test1-500x500.png`, // file 2
+        referenceImage, // file 2
         `${__dirname}/dist/diff/test1.png`, // output image path
       );
       // verify pass's threshold and the the differences are zero (COULD Loosen this restriction)
