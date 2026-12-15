@@ -1,5 +1,6 @@
 // Dependencies
-const BlinkDiff = require('blink-diff');
+const fs = require('fs');
+const { PNG } = require('pngjs');
 
 // SETUP & INITIALIZE
 // ---------------------------------
@@ -24,52 +25,40 @@ let utils = {
   // Helper Functions
   /**
    * @description To generate a comparison file and return the diff results
-   * docs: http://yahoo.github.io/blink-diff/docs/classes/BlinkDiff.html
+   * docs: https://github.com/mapbox/pixelmatch
    * @param {String} fileName1 - path to first image
    * @param {String} fileName2 - path to second image
    * @param {String} diffImage - output path of comparison image
    */
-  compareScreenshotsBlinkDiff: async function(fileName1, fileName2, diffImage) {
-    return new Promise(async function(resolve, reject) {
-      // generate diff image
-      const blinkDiff = new BlinkDiff({
-        imageAPath: fileName1, // Use already loaded image for first image
-        imageBPath: fileName2, // Use file-path to select image
-        imageOutputPath: diffImage,
+  compareScreenshots: async function(fileName1, fileName2, diffImage) {
+    // pixelmatch is ESM-only, so load it dynamically from this CommonJS file
+    const { default: pixelmatch } = await import('pixelmatch');
 
-        delta: 50, // Make comparison more tolerant
+    const img1 = PNG.sync.read(fs.readFileSync(fileName1));
+    const img2 = PNG.sync.read(fs.readFileSync(fileName2));
+    const { width, height } = img1;
 
-        // define color of differences in output image
-        outputMaskRed: 255,
-        outputMaskBlue: 82, 
-        outputMaskGreen: 82,
-        
-        hideShift: true, // Hide anti-aliasing differences - will still determine but not showing it
+    // images of different sizes can't be compared pixel by pixel
+    if (img2.width !== width || img2.height !== height) {
+      return {
+        pass: false,
+        differences: Infinity,
+        width,
+        height,
+        error: `Image size mismatch: ${width}x${height} vs ${img2.width}x${img2.height}`
+      };
+    }
 
-        hShift: 5, // default is 2
-        vShift: 5, // default is 2
+    const diff = new PNG({ width, height });
+    const differences = pixelmatch(img1.data, img2.data, diff.data, width, height, {
+      threshold: 0.1, // color tolerance, 0 (strict) to 1 (lenient)
+      diffColor: [255, 82, 82], // color of differences in output image
+    });
+    fs.writeFileSync(diffImage, PNG.sync.write(diff));
 
-        threshold: 0.05, // default threshold is 500px or percent
-        thresholdType: BlinkDiff.THRESHOLD_PERCENT, // optional BlinkDiff.THRESHOLD_PERCENT
-      });
-
-      // get comparison results
-      blinkDiff.runWithPromise()
-        .then(function (result) {
-          //console.log('---blink results ---')
-          const blinkResults = {
-            pass: blinkDiff.hasPassed(result.code), // returns 1 if passed
-            aboveThreshold: blinkDiff.isAboveThreshold(result.differences), // returns 1 if true
-            differences: result.differences,
-            width: result.width,
-            height: result.height
-          };
-          resolve(blinkResults)
-        }).catch(err => {
-          console.error('\n--- error in blink results ---\n')
-          resolve(err)
-        });
-    })
+    // allow up to 0.05% of pixels to differ
+    const pass = differences / (width * height) <= 0.0005;
+    return { pass, differences, width, height };
   }
 };
 

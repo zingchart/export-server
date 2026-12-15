@@ -80,14 +80,14 @@ describe(`Server Route Test's`, function() {
       });
 
       // check results against reference image and write diff to dist/diff
-      let blinkDiffResults = await utils.compareScreenshotsBlinkDiff(
+      let diffResults = await utils.compareScreenshots(
         `${__dirname}/dist/test1.png`, // file 1
         `${__dirname}/references/test1-500x500.png`, // file 2
         `${__dirname}/dist/diff/test1.png`, // output image path
       );
       // verify pass's threshold and the the differences are zero (COULD Loosen this restriction)
-      expect(blinkDiffResults.pass).to.equal(true);
-      expect(blinkDiffResults.differences).to.equal(0);
+      expect(diffResults.pass).to.equal(true);
+      expect(diffResults.differences).to.equal(0);
     });
   });
 });
