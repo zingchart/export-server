@@ -10,54 +10,54 @@ describe(`Server Route Test's`, function() {
 
   // test the response status's
   // ---------------------------------
-  describe.skip('Get Base Routes', function() {
-    it(' Post / Url is OK', function(done) {
-      axios.post('http://localhost:8080/')
-        .then(function (response) {
-          // console.log(response);
-          expect(response.statusText).to.equal('OK');
-          expect(response.status).to.equal(200);
-          done();
-        })
-        .catch(function (error) {
-          console.log(error);
-        });
+  describe('Get Base Routes', function() {
+    it(' Post / Url is OK', async function() {
+      this.timeout(30000);
+      const response = await axios.post('http://localhost:8080/');
+      expect(response.statusText).to.equal('OK');
+      expect(response.status).to.equal(200);
     });
 
-    it('Post /json Url is OK', function(done) {
-      axios.post('http://localhost:8080/json')
-        .then(function (response) {
-          // console.log(response);
-          expect(response.statusText).to.equal('OK');
-          expect(response.status).to.equal(200);
-          done();
-        })
-        .catch(function (error) {
-          console.log(error);
-        });
+    it('Post /json Url without chartConfig returns 400', async function() {
+      // axios rejects on non-2xx by default, so accept every status and assert on it
+      const response = await axios.post('http://localhost:8080/json', null, {
+        validateStatus: () => true
+      });
+      expect(response.status).to.equal(400);
+      expect(response.statusText).to.equal('Bad Request');
+      expect(response.data).to.equal('No chartConfig was supplied');
+    });
+
+    it('Post /json Url with valid chartConfig is OK', async function() {
+      this.timeout(30000);
+      const chartConfig = require('./configs/plain-chart.js');
+      const response = await axios.post('http://localhost:8080/json', {
+        chartConfig,
+        t: 'png',
+        height: '500px',
+        width: '500px'
+      });
+      expect(response.statusText).to.equal('OK');
+      expect(response.status).to.equal(200);
     });
   });
 
   // test the output for PNG creation
   // ---------------------------------
   describe('PNG Creation', function() {
-    it.skip(' Post / PNG output is OK', function(done) {
-      axios.post('http://localhost:8080/')
-        .then(function (response) {
-          // console.log(response);
-          expect(response.statusText).to.equal('OK');
-          expect(response.status).to.equal(200);
-          done();
-        })
-        .catch(function (error) {
-          console.log(error);
-        });
+    it(' Post / PNG output is OK', async function() {
+      this.timeout(30000);
+      const response = await axios.post('http://localhost:8080/');
+      expect(response.statusText).to.equal('OK');
+      expect(response.status).to.equal(200);
     });
 
-    it('Post /json PNG output is exact match', function(done) {
+    // Puppeteer launches Chrome per request, so allow more than mocha's 2s default
+    it('Post /json PNG output is exact match', async function() {
+      this.timeout(30000);
       let chartConfig = require('./configs/plain-chart.js');
 
-      axios({
+      const response = await axios({
         method: 'post',
         url: 'http://localhost:8080/json',
         responseType: 'stream',
@@ -67,24 +67,27 @@ describe(`Server Route Test's`, function() {
           height: '500px',
           width: '500px'
         }
-      })
-        .then(async function (response) {
-          // pipe results into dist folder
-          response.data.pipe(fs.createWriteStream(`${__dirname}/dist/test1.png`));
-          // check results again reference image and pipe to dist/diff 
-          let blinkDiffResults = await utils.compareScreenshotsBlinkDiff(
-            `${__dirname}/dist/test1.png`, // file 1
-            `${__dirname}/references/test1-500x500.png`, // file 2
-            `${__dirname}/dist/diff/test1.png`, // output image path
-          );
-          // verify pass's threshold and the the differences are zero (COULD Loosen this restriction)
-          expect(blinkDiffResults.pass).to.equal(true);
-          expect(blinkDiffResults.differences).to.equal(0);
-          done();
-        })
-        .catch(function (error) {
-          console.log(error);
-        });
+      });
+
+      // pipe results into dist folder and wait until the file is fully written
+      fs.mkdirSync(`${__dirname}/dist/diff`, { recursive: true });
+      await new Promise((resolve, reject) => {
+        const out = fs.createWriteStream(`${__dirname}/dist/test1.png`);
+        response.data.pipe(out);
+        out.on('finish', resolve);
+        out.on('error', reject);
+        response.data.on('error', reject);
+      });
+
+      // check results against reference image and write diff to dist/diff
+      let blinkDiffResults = await utils.compareScreenshotsBlinkDiff(
+        `${__dirname}/dist/test1.png`, // file 1
+        `${__dirname}/references/test1-500x500.png`, // file 2
+        `${__dirname}/dist/diff/test1.png`, // output image path
+      );
+      // verify pass's threshold and the the differences are zero (COULD Loosen this restriction)
+      expect(blinkDiffResults.pass).to.equal(true);
+      expect(blinkDiffResults.differences).to.equal(0);
     });
   });
 });
