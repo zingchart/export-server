@@ -6,6 +6,11 @@ const formidable = require('express-formidable');
 
 // code dependencies
 const puppeteer = require("puppeteer");
+
+// Uses Puppeteer's bundled Chrome by default. To use a local Chrome instead, set
+// PUPPETEER_EXECUTABLE_PATH (e.g. "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome").
+// CI runners (Linux containers/VMs) need the sandbox disabled.
+const launchOptions = process.env.CI ? { args: ['--no-sandbox', '--disable-setuid-sandbox'] } : {};
 const fs = require('fs');
 const app = express();
 
@@ -65,10 +70,7 @@ app.post('/', async (req, res) => {
     let tmpBuffer = '';
 
     // launch the headless browser
-    const browser = await puppeteer.launch({
-      // Paste "Executable Path" value. Check at `chrome://version/`.
-      executablePath: '/Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome'
-    }).catch(err => {
+    const browser = await puppeteer.launch(launchOptions).catch(err => {
       errorFlag = true;
       errorMsg = 'Issues With Headless Browser';
       errorMsgServer = err;
@@ -223,10 +225,7 @@ app.post('/json', async (req, res) => {
     let tmpBuffer = '';
 
     // launch the headless browser
-    const browser = await puppeteer.launch({
-      // Paste "Executable Path" value. Check at `chrome://version/`.
-      executablePath: '/Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome'
-    }).catch(err => {
+    const browser = await puppeteer.launch(launchOptions).catch(err => {
       errorFlag = true;
       errorMsg = 'Issues With Headless Browser';
       errorMsgServer = err;
